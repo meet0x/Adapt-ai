@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AdaptAI — Intelligent Onboarding Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+    :root {
+      --color-bg: #050505;
+      --color-accent: #FF6B50;
+      --color-accent-dim: #E55A40;
+      --color-card: #111111;
+      --color-border: #1f1f1f;
+      --color-muted: #555555;
+      --color-text: #ebebeb;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--color-bg);
+      color: var(--color-text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+    }
+
+    ::selection { background: var(--color-accent); color: #fff; }
+
+    /* ── Glass Nav ── */
+    .glass-nav {
+      background: rgba(10, 10, 10, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    /* ── Hero ── */
+    .hero-title {
+      font-size: clamp(3.5rem, 11vw, 10rem);
+      line-height: 0.88;
+      letter-spacing: -0.05em;
+      font-weight: 900;
+    }
+
+    /* ── Noise texture overlay ── */
+    .noise::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      opacity: 0.4;
+    }
+
+    /* ── Upload Zone ── */
+    .upload-zone {
+      border: 1.5px dashed #333;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--color-accent);
+      background: rgba(255,107,80,0.04);
+    }
+    .upload-zone.filled {
+      border-color: #22c55e;
+      background: rgba(34,197,94,0.04);
+    }
+
+    /* ── Pathway Cards ── */
+    .pathway-card {
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .pathway-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 3px;
+      height: 100%;
+      background: var(--color-accent);
+      transform: scaleY(0);
+      transform-origin: top;
+      transition: transform 0.35s ease;
+    }
+    .pathway-card:hover::before { transform: scaleY(1); }
+    .pathway-card:hover { border-color: #333; transform: translateX(4px); }
+
+    /* ── Priority Badge ── */
+    .badge-critical { background: rgba(239,68,68,0.15); color: #ef4444; border: 1px solid rgba(239,68,68,0.3); }
+    .badge-high     { background: rgba(249,115,22,0.15); color: #f97316; border: 1px solid rgba(249,115,22,0.3); }
+    .badge-medium   { background: rgba(234,179,8,0.15); color: #eab308; border: 1px solid rgba(234,179,8,0.3); }
+    .badge-low      { background: rgba(34,197,94,0.15); color: #22c55e; border: 1px solid rgba(34,197,94,0.3); }
+
+    /* ── Progress Bar ── */
+    .progress-bar { transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1); }
+
+    /* ── Pulse dot ── */
+    @keyframes pulse-ring {
+      0% { transform: scale(1); opacity: 1; }
+      100% { transform: scale(2.5); opacity: 0; }
+    }
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--color-accent);
+      animation: pulse-ring 2s ease-out infinite;
+    }
+
+    /* ── Spin loader ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 1s linear infinite; }
+
+    /* ── Fade in ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.6s ease forwards; }
+    .fade-up-delay-1 { animation-delay: 0.1s; }
+    .fade-up-delay-2 { animation-delay: 0.2s; }
+    .fade-up-delay-3 { animation-delay: 0.3s; }
+
+    /* ── Reasoning trace ── */
+    .trace-line { font-family: 'Courier New', monospace; font-size: 11px; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; }
+
+    /* ── Domain colors ── */
+    .domain-Technical  { background: rgba(99,102,241,0.12); color: #818cf8; border-color: rgba(99,102,241,0.25); }
+    .domain-Business   { background: rgba(20,184,166,0.12); color: #2dd4bf; border-color: rgba(20,184,166,0.25); }
+    .domain-Operational { background: rgba(245,158,11,0.12); color: #fbbf24; border-color: rgba(245,158,11,0.25); }
+    .domain-Creative   { background: rgba(236,72,153,0.12); color: #f472b6; border-color: rgba(236,72,153,0.25); }
+    .domain-Soft\ Skills { background: rgba(168,85,247,0.12); color: #c084fc; border-color: rgba(168,85,247,0.25); }
+
+    /* ── Step connector ── */
+    .step-connector {
+      width: 1px;
+      background: linear-gradient(to bottom, #333, transparent);
+      margin: 0 auto;
+      height: 24px;
+    }
+
+    /* ── Tab ── */
+    .tab { transition: all 0.2s; cursor: pointer; }
+    .tab.active {
+      color: var(--color-text);
+      border-bottom: 2px solid var(--color-accent);
+    }
+
+    textarea:focus, input:focus {
+      outline: none;
+      border-color: var(--color-accent) !important;
+    }
+
+    .btn-primary {
+      background: var(--color-accent);
+      color: #000;
+      font-weight: 700;
+      transition: all 0.2s;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--color-accent-dim); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-ghost {
+      border: 1px solid #333;
+      background: transparent;
+      transition: all 0.2s;
+    }
+    .btn-ghost:hover { background: #1a1a1a; border-color: #555; }
+  </style>
+</head>
+
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     NAV
+════════════════════════════════════════════════════ -->
+<nav class="glass-nav fixed top-0 left-0 right-0 z-50 px-6 py-4 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <div class="w-8 h-8 bg-[#FF6B50] rounded-lg flex items-center justify-center">
+      <iconify-icon icon="lucide:brain-circuit" class="text-black text-lg"></iconify-icon>
+    </div>
+    <span class="font-black text-base tracking-tight">Adapt<span class="text-[#FF6B50]">AI</span></span>
+  </div>
+  <div class="hidden md:flex items-center gap-8 text-sm text-[#666]">
+    <a href="#upload" class="hover:text-white transition-colors">Analyze</a>
+    <a href="#how" class="hover:text-white transition-colors">How it works</a>
+    <a href="#results" class="hover:text-white transition-colors">Results</a>
+  </div>
+  <a href="#upload" class="px-4 py-2 btn-primary rounded-lg text-sm">
+    Get Started
+  </a>
+</nav>
+
+
+<!-- ═══════════════════════════════════════════════════
+     HERO
+════════════════════════════════════════════════════ -->
+<header class="relative min-h-screen flex flex-col items-center justify-center px-6 noise overflow-hidden">
+  <div class="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_40%,_#1a0e0a_0%,_#050505_70%)] pointer-events-none"></div>
+
+  <div class="relative z-10 text-center max-w-6xl mx-auto">
+    <div class="inline-flex items-center gap-2 mb-8 px-4 py-2 bg-[#111] border border-[#222] rounded-full text-xs text-[#888] font-medium">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#FF6B50] relative pulse-dot"></span>
+      AI-Powered · Adaptive · Grounded in Real Skills Data
+    </div>
+
+    <h1 class="hero-title text-white mb-6">
+      Onboard<br/><span class="text-[#FF6B50]">smarter.</span>
+    </h1>
+
+    <p class="text-[#666] text-lg md:text-xl max-w-2xl mx-auto leading-relaxed mb-12">
+      Paste a résumé. Paste a job description. Watch an AI engine identify every skill gap and build a personalized training roadmap in seconds.
+    </p>
+
+    <div class="flex flex-col sm:flex-row gap-4 justify-center">
+      <a href="#upload" class="px-8 py-4 btn-primary rounded-xl text-base font-bold">
+        Analyze a hire →
+      </a>
+      <a href="#how" class="px-8 py-4 btn-ghost rounded-xl text-base font-medium text-white">
+        How it works
+      </a>
+    </div>
+  </div>
+
+  <!-- Stats row -->
+  <div class="absolute bottom-16 left-0 right-0 flex justify-center">
+    <div class="flex items-center gap-12 text-center">
+      <div>
+        <div class="text-3xl font-black text-white">42+</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#555] mt-1">Modules</div>
+      </div>
+      <div class="w-px h-10 bg-[#222]"></div>
+      <div>
+        <div class="text-3xl font-black text-white">5</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#555] mt-1">Domains</div>
+      </div>
+      <div class="w-px h-10 bg-[#222]"></div>
+      <div>
+        <div class="text-3xl font-black text-white">&lt;30s</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#555] mt-1">Analysis time</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+
+<!-- ═══════════════════════════════════════════════════
+     HOW IT WORKS
+════════════════════════════════════════════════════ -->
+<section id="how" class="py-32 px-6 max-w-6xl mx-auto">
+  <div class="flex items-center gap-3 mb-8">
+    <div class="w-1.5 h-1.5 rounded-full bg-[#FF6B50] animate-pulse"></div>
+    <span class="text-[10px] font-bold tracking-[0.3em] text-[#555] uppercase">How it works</span>
+  </div>
+
+  <h2 class="text-4xl md:text-6xl font-black tracking-tight text-white mb-20 leading-tight">
+    From résumé to<br/><span class="text-[#444]">roadmap in 3 steps.</span>
+  </h2>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+    <!-- Step 1 -->
+    <div class="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl p-8 relative overflow-hidden group hover:border-[#FF6B50]/30 transition-all">
+      <div class="text-[80px] font-black text-[#111] leading-none mb-6 select-none group-hover:text-[#1a1a1a] transition-colors">01</div>
+      <div class="w-10 h-10 bg-[#FF6B50]/10 border border-[#FF6B50]/20 rounded-xl flex items-center justify-center mb-4">
+        <iconify-icon icon="lucide:file-text" class="text-[#FF6B50] text-xl"></iconify-icon>
+      </div>
+      <h3 class="text-xl font-bold mb-2">Input Documents</h3>
+      <p class="text-[#555] text-sm leading-relaxed">Paste or upload a résumé and a job description. Supports plain text and PDF.</p>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl p-8 relative overflow-hidden group hover:border-[#FF6B50]/30 transition-all md:mt-8">
+      <div class="text-[80px] font-black text-[#111] leading-none mb-6 select-none group-hover:text-[#1a1a1a] transition-colors">02</div>
+      <div class="w-10 h-10 bg-[#FF6B50]/10 border border-[#FF6B50]/20 rounded-xl flex items-center justify-center mb-4">
+        <iconify-icon icon="lucide:cpu" class="text-[#FF6B50] text-xl"></iconify-icon>
+      </div>
+      <h3 class="text-xl font-bold mb-2">AI Skill Analysis</h3>
+      <p class="text-[#555] text-sm leading-relaxed">An LLM extracts skills from both documents, scores proficiency vs. requirements, and identifies every gap.</p>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl p-8 relative overflow-hidden group hover:border-[#FF6B50]/30 transition-all md:mt-16">
+      <div class="text-[80px] font-black text-[#111] leading-none mb-6 select-none group-hover:text-[#1a1a1a] transition-colors">03</div>
+      <div class="w-10 h-10 bg-[#FF6B50]/10 border border-[#FF6B50]/20 rounded-xl flex items-center justify-center mb-4">
+        <iconify-icon icon="lucide:route" class="text-[#FF6B50] text-xl"></iconify-icon>
+      </div>
+      <h3 class="text-xl font-bold mb-2">Adaptive Pathway</h3>
+      <p class="text-[#555] text-sm leading-relaxed">A graph-based algorithm topologically sorts the modules, respecting prerequisites, to produce a shortest-path roadmap.</p>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     UPLOAD / ANALYZE SECTION
+════════════════════════════════════════════════════ -->
+<section id="upload" class="py-20 px-6 max-w-6xl mx-auto">
+  <div class="flex items-center gap-3 mb-8">
+    <div class="w-1.5 h-1.5 rounded-full bg-[#FF6B50] animate-pulse"></div>
+    <span class="text-[10px] font-bold tracking-[0.3em] text-[#555] uppercase">Skill Gap Analyzer</span>
+  </div>
+
+  <h2 class="text-3xl md:text-5xl font-black tracking-tight text-white mb-4">
+    Run the analysis.
+  </h2>
+  <p class="text-[#555] mb-12 text-base">Paste your text or upload files. Both fields required.</p>
+
+  <!-- Hire info -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-widest text-[#555] mb-2">Hire Name (optional)</label>
+      <input id="hireName" type="text" placeholder="e.g. Alex Johnson"
+        class="w-full bg-[#0d0d0d] border border-[#222] rounded-xl px-4 py-3 text-sm text-white placeholder-[#333] focus:border-[#FF6B50]" />
+    </div>
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-widest text-[#555] mb-2">Target Role (optional)</label>
+      <input id="targetRole" type="text" placeholder="e.g. Senior ML Engineer"
+        class="w-full bg-[#0d0d0d] border border-[#222] rounded-xl px-4 py-3 text-sm text-white placeholder-[#333] focus:border-[#FF6B50]" />
+    </div>
+  </div>
+
+  <!-- Input cards -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+
+    <!-- Resume card -->
+    <div class="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-[#1a1a1a] rounded-lg flex items-center justify-center">
+            <iconify-icon icon="lucide:user" class="text-[#FF6B50]"></iconify-icon>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm">Résumé</h3>
+            <p class="text-[10px] text-[#555]">Candidate's background</p>
+          </div>
+        </div>
+        <label class="cursor-pointer px-3 py-1.5 btn-ghost rounded-lg text-xs text-[#888]">
+          <iconify-icon icon="lucide:upload" class="mr-1"></iconify-icon>Upload PDF
+          <input type="file" accept=".pdf,.txt" class="hidden" id="resumeFile" onchange="handleFileUpload('resume', this)" />
+        </label>
+      </div>
+
+      <!-- Upload zone for drag & drop -->
+      <div id="resumeDropZone" class="upload-zone rounded-2xl p-4 mb-3 text-center hidden">
+        <iconify-icon icon="lucide:cloud-upload" class="text-2xl text-[#444] mb-1"></iconify-icon>
+        <p class="text-xs text-[#555]">Drop file here</p>
+      </div>
+
+      <textarea id="resumeText"
+        placeholder="Paste résumé text here...&#10;&#10;Include work experience, skills, projects, education, and certifications. The richer the text, the better the analysis."
+        class="w-full bg-[#111] border border-[#1f1f1f] rounded-xl px-4 py-3 text-sm text-white placeholder-[#333] resize-none h-52 focus:border-[#FF6B50]"
+        oninput="checkResumeReady()"></textarea>
+
+      <div id="resumeStatus" class="hidden mt-2 flex items-center gap-1.5 text-xs text-green-500">
+        <iconify-icon icon="lucide:check-circle-2"></iconify-icon>
+        <span>Resume loaded</span>
+      </div>
+    </div>
+
+    <!-- JD card -->
+    <div class="bg-[#0d0d0d] border border-[#1a1a1a] rounded-3xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 bg-[#1a1a1a] rounded-lg flex items-center justify-center">
+            <iconify-icon icon="lucide:briefcase" class="text-[#FF6B50]"></iconify-icon>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm">Job Description</h3>
+            <p class="text-[10px] text-[#555]">Role requirements</p>
+          </div>
+        </div>
+        <label class="cursor-pointer px-3 py-1.5 btn-ghost rounded-lg text-xs text-[#888]">
+          <iconify-icon icon="lucide:upload" class="mr-1"></iconify-icon>Upload PDF
+          <input type="file" accept=".pdf,.txt" class="hidden" id="jdFile" onchange="handleFileUpload('jd', this)" />
+        </label>
+      </div>
+
+      <textarea id="jdText"
+        placeholder="Paste job description here...&#10;&#10;Include role responsibilities, required skills, preferred qualifications, and any technical or domain-specific requirements."
+        class="w-full bg-[#111] border border-[#1f1f1f] rounded-xl px-4 py-3 text-sm text-white placeholder-[#333] resize-none h-52 focus:border-[#FF6B50]"
+        oninput="checkJdReady()"></textarea>
+
+      <div id="jdStatus" class="hidden mt-2 flex items-center gap-1.5 text-xs text-green-500">
+        <iconify-icon icon="lucide:check-circle-2"></iconify-icon>
+        <span>JD loaded</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analyze button -->
+  <div class="flex items-center gap-4">
+    <button id="analyzeBtn" onclick="runAnalysis()"
+      class="px-10 py-4 btn-primary rounded-xl text-base font-bold disabled:opacity-40"
+      disabled>
+      <iconify-icon icon="lucide:zap" class="mr-2"></iconify-icon>
+      Generate Pathway
+    </button>
+    <span id="analyzeHint" class="text-sm text-[#444]">Fill both fields to unlock</span>
+  </div>
+
+  <!-- Loading state -->
+  <div id="loadingState" class="hidden mt-12 text-center py-16">
+    <div class="w-12 h-12 border-2 border-[#FF6B50] border-t-transparent rounded-full spin mx-auto mb-4"></div>
+    <p class="text-[#555] text-sm" id="loadingMsg">Parsing documents with AI...</p>
+    <div class="mt-4 flex justify-center gap-1">
+      <div id="step1dot" class="w-1.5 h-1.5 rounded-full bg-[#FF6B50]"></div>
+      <div id="step2dot" class="w-1.5 h-1.5 rounded-full bg-[#333]"></div>
+      <div id="step3dot" class="w-1.5 h-1.5 rounded-full bg-[#333]"></div>
+    </div>
+  </div>
+
+  <!-- Error state -->
+  <div id="errorState" class="hidden mt-8 bg-red-950/40 border border-red-900/50 rounded-2xl p-6">
+    <div class="flex items-start gap-3">
+      <iconify-icon icon="lucide:alert-circle" class="text-red-400 text-xl mt-0.5"></iconify-icon>
+      <div>
+        <h4 class="font-bold text-red-400 mb-1">Analysis failed</h4>
+        <p id="errorMsg" class="text-sm text-red-400/70"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     RESULTS SECTION
+════════════════════════════════════════════════════ -->
+<section id="results" class="hidden py-20 px-6 max-w-6xl mx-auto">
+
+  <!-- Executive Summary Card -->
+  <div id="summaryCard" class="bg-gradient-to-br from-[#0d0d0d] to-[#111] border border-[#FF6B50]/20 rounded-3xl p-8 mb-8 fade-up">
+    <div class="flex items-start justify-between gap-4 mb-6">
+      <div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#FF6B50] mb-2">Onboarding Report</div>
+        <h2 id="resultsTitle" class="text-2xl font-black text-white"></h2>
+      </div>
+      <button onclick="exportResults()" class="px-4 py-2 btn-ghost rounded-xl text-sm text-[#888] flex items-center gap-2">
+        <iconify-icon icon="lucide:download"></iconify-icon>Export
+      </button>
+    </div>
+    <p id="execSummary" class="text-[#777] text-sm leading-relaxed mb-8"></p>
+
+    <!-- Metric strip -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="bg-[#0a0a0a] rounded-2xl p-4 text-center">
+        <div id="metricModules" class="text-3xl font-black text-white mb-1">—</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#444]">Modules</div>
+      </div>
+      <div class="bg-[#0a0a0a] rounded-2xl p-4 text-center">
+        <div id="metricHours" class="text-3xl font-black text-[#FF6B50] mb-1">—</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#444]">Hours</div>
+      </div>
+      <div class="bg-[#0a0a0a] rounded-2xl p-4 text-center">
+        <div id="metricWeeks" class="text-3xl font-black text-white mb-1">—</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#444]">Weeks</div>
+      </div>
+      <div class="bg-[#0a0a0a] rounded-2xl p-4 text-center">
+        <div id="metricSkipped" class="text-3xl font-black text-green-400 mb-1">—</div>
+        <div class="text-[10px] font-bold uppercase tracking-widest text-[#444]">Skipped</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Bar -->
+  <div class="flex gap-0 border-b border-[#1f1f1f] mb-8">
+    <button class="tab active px-6 py-3 text-sm font-semibold text-[#888]" onclick="switchTab('pathway', this)">
+      Learning Pathway
+    </button>
+    <button class="tab px-6 py-3 text-sm font-semibold text-[#888]" onclick="switchTab('gaps', this)">
+      Skill Gaps
+    </button>
+    <button class="tab px-6 py-3 text-sm font-semibold text-[#888]" onclick="switchTab('trace', this)">
+      Reasoning Trace
+    </button>
+    <button class="tab px-6 py-3 text-sm font-semibold text-[#888]" onclick="switchTab('skipped', this)">
+      Skills Known
+    </button>
+  </div>
+
+  <!-- TAB: Pathway -->
+  <div id="tab-pathway" class="tab-panel">
+    <div id="pathwayList" class="space-y-2"></div>
+  </div>
+
+  <!-- TAB: Gaps -->
+  <div id="tab-gaps" class="tab-panel hidden">
+    <div id="gapsList" class="space-y-4"></div>
+  </div>
+
+  <!-- TAB: Trace -->
+  <div id="tab-trace" class="tab-panel hidden">
+    <div class="bg-[#080808] border border-[#111] rounded-2xl p-6">
+      <div class="flex items-center gap-2 mb-4">
+        <iconify-icon icon="lucide:terminal" class="text-[#FF6B50]"></iconify-icon>
+        <span class="text-xs font-bold uppercase tracking-widest text-[#555]">Algorithm Reasoning Trace</span>
+      </div>
+      <div id="traceList" class="space-y-1 max-h-96 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- TAB: Skipped -->
+  <div id="tab-skipped" class="tab-panel hidden">
+    <div class="bg-[#0a0a0a] border border-[#1a1a1a] rounded-2xl p-6">
+      <p class="text-sm text-[#555] mb-4">The hire already meets or exceeds requirements for these skills — training was skipped to save time.</p>
+      <div id="skippedList" class="flex flex-wrap gap-2"></div>
+    </div>
+  </div>
+
+  <!-- Restart -->
+  <div class="mt-16 flex justify-center">
+    <button onclick="resetAnalysis()"
+      class="px-8 py-3 btn-ghost rounded-xl text-sm text-[#666] flex items-center gap-2">
+      <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
+      Analyze another hire
+    </button>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════════════════════════════
+     FOOTER
+════════════════════════════════════════════════════ -->
+<footer class="border-t border-[#111] py-16 px-6">
+  <div class="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
+    <div>
+      <div class="flex items-center gap-2 mb-2">
+        <div class="w-7 h-7 bg-[#FF6B50] rounded-lg flex items-center justify-center">
+          <iconify-icon icon="lucide:brain-circuit" class="text-black text-base"></iconify-icon>
+        </div>
+        <span class="font-black text-sm">Adapt<span class="text-[#FF6B50]">AI</span></span>
+      </div>
+      <p class="text-[#444] text-xs">AI-Adaptive Onboarding Engine · Built for the Hackathon</p>
+    </div>
+    <p class="text-[#333] text-[10px] uppercase tracking-widest font-bold">© 2024 AdaptAI · All rights reserved</p>
+  </div>
+</footer>
+
+
+<!-- ═══════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════ -->
+<script>
+  const API = 'http://localhost:8000/api';
+
+  let currentResult = null;
+  let resumeReady = false;
+  let jdReady = false;
+
+  // ── Input watchers ──────────────────────────────────
+  function checkResumeReady() {
+    resumeReady = document.getElementById('resumeText').value.trim().length > 50;
+    if (resumeReady) {
+      document.getElementById('resumeStatus').classList.remove('hidden');
+    } else {
+      document.getElementById('resumeStatus').classList.add('hidden');
+    }
+    updateAnalyzeBtn();
+  }
+
+  function checkJdReady() {
+    jdReady = document.getElementById('jdText').value.trim().length > 50;
+    if (jdReady) {
+      document.getElementById('jdStatus').classList.remove('hidden');
+    } else {
+      document.getElementById('jdStatus').classList.add('hidden');
+    }
+    updateAnalyzeBtn();
+  }
+
+  function updateAnalyzeBtn() {
+    const btn = document.getElementById('analyzeBtn');
+    const hint = document.getElementById('analyzeHint');
+    if (resumeReady && jdReady) {
+      btn.disabled = false;
+      hint.textContent = 'Ready to analyze';
+      hint.style.color = '#FF6B50';
+    } else {
+      btn.disabled = true;
+      hint.textContent = 'Fill both fields to unlock';
+      hint.style.color = '#444';
+    }
+  }
+
+  // ── File Upload ─────────────────────────────────────
+  async function handleFileUpload(type, input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const endpoint = type === 'resume' ? '/upload/resume' : '/upload/jd';
+      const res = await fetch(API + endpoint, { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (type === 'resume') {
+        document.getElementById('resumeText').value = data.text;
+        checkResumeReady();
+      } else {
+        document.getElementById('jdText').value = data.text;
+        checkJdReady();
+      }
+    } catch (e) {
+      alert('File upload failed. Please paste text manually.');
+    }
+  }
+
+  // ── Main Analysis ───────────────────────────────────
+  async function runAnalysis() {
+    const resumeText = document.getElementById('resumeText').value.trim();
+    const jdText = document.getElementById('jdText').value.trim();
+    const hireName = document.getElementById('hireName').value.trim() || 'New Hire';
+    const targetRole = document.getElementById('targetRole').value.trim() || 'Target Role';
+
+    // Hide previous results / error
+    document.getElementById('results').classList.add('hidden');
+    document.getElementById('errorState').classList.add('hidden');
+
+    // Show loader
+    document.getElementById('loadingState').classList.remove('hidden');
+    document.getElementById('analyzeBtn').disabled = true;
+    animateLoadingSteps();
+
+    try {
+      const res = await fetch(API + '/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resume_text: resumeText, jd_text: jdText, hire_name: hireName, target_role: targetRole }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Server error');
+      }
+
+      const data = await res.json();
+      currentResult = data;
+
+      document.getElementById('loadingState').classList.add('hidden');
+      renderResults(data);
+      document.getElementById('results').classList.remove('hidden');
+      document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    } catch (e) {
+      document.getElementById('loadingState').classList.add('hidden');
+      document.getElementById('errorMsg').textContent = e.message;
+      document.getElementById('errorState').classList.remove('hidden');
+    } finally {
+      document.getElementById('analyzeBtn').disabled = false;
+    }
+  }
+
+  let loadingInterval = null;
+  function animateLoadingSteps() {
+    const msgs = [
+      'Parsing résumé with AI...',
+      'Extracting JD requirements...',
+      'Computing skill gaps...',
+      'Building learning graph...',
+      'Generating pathway...',
+    ];
+    let i = 0;
+    if (loadingInterval) clearInterval(loadingInterval);
+    loadingInterval = setInterval(() => {
+      document.getElementById('loadingMsg').textContent = msgs[i % msgs.length];
+      const dots = ['step1dot', 'step2dot', 'step3dot'];
+      dots.forEach((id, idx) => {
+        document.getElementById(id).style.background = idx === (i % 3) ? '#FF6B50' : '#333';
+      });
+      i++;
+    }, 900);
+  }
+
+  // ── Render Results ──────────────────────────────────
+  function renderResults(data) {
+    const p = data.pathway;
+    const m = p.metrics;
+
+    // Header
+    document.getElementById('resultsTitle').textContent = `${p.hire_name} → ${p.target_role}`;
+    document.getElementById('execSummary').textContent = p.executive_summary;
+    document.getElementById('metricModules').textContent = m.total_modules;
+    document.getElementById('metricHours').textContent = m.total_hours.toFixed(0);
+    document.getElementById('metricWeeks').textContent = m.estimated_weeks.toFixed(1);
+    document.getElementById('metricSkipped').textContent = m.skills_already_known;
+
+    renderPathway(p.learning_pathway);
+    renderGaps(p.gaps);
+    renderTrace(p.reasoning_trace, data.resume_extraction_note, data.jd_extraction_note);
+    renderSkipped(p.skipped_skills);
+  }
+
+  function renderPathway(modules) {
+    const container = document.getElementById('pathwayList');
+    if (!modules.length) {
+      container.innerHTML = '<p class="text-[#555] text-sm">No training modules required — hire is fully qualified.</p>';
+      return;
+    }
+
+    container.innerHTML = modules.map((m, idx) => {
+      const domainClass = `domain-${m.domain.replace(' ', '\\ ')}`;
+      const isPrereq = m.is_prerequisite;
+      return `
+        <div class="pathway-card rounded-2xl p-5 fade-up" style="animation-delay:${idx * 0.04}s">
+          <div class="flex items-start gap-4">
+            <!-- Position number -->
+            <div class="w-8 h-8 rounded-full bg-[#1a1a1a] flex items-center justify-center text-xs font-black text-[#555] shrink-0 mt-0.5">
+              ${m.position}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2 mb-2">
+                <h4 class="font-bold text-sm text-white">${m.title}</h4>
+                ${isPrereq ? `<span class="px-2 py-0.5 bg-[#1a1a1a] text-[#555] text-[10px] font-bold rounded-full border border-[#222]">PREREQ</span>` : ''}
+                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full border ${domainClass}">${m.domain}</span>
+                <span class="px-2 py-0.5 bg-[#111] text-[#555] text-[10px] rounded-full border border-[#222]">${m.level}</span>
+              </div>
+              <p class="text-xs text-[#555] mb-3 leading-relaxed">${m.description}</p>
+              <div class="flex flex-wrap items-center gap-4 text-[10px] text-[#444]">
+                <span class="flex items-center gap-1">
+                  <iconify-icon icon="lucide:clock"></iconify-icon>${m.duration_hours}h
+                </span>
+                <span class="flex items-center gap-1">
+                  <iconify-icon icon="lucide:target"></iconify-icon>Addresses: <em class="text-[#FF6B50]">${m.addresses_gap}</em>
+                </span>
+                <span class="flex items-center gap-1 flex-wrap">
+                  <iconify-icon icon="lucide:check"></iconify-icon>
+                  ${m.learning_outcomes.slice(0, 2).join(' · ')}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('<div class="step-connector"></div>');
+  }
+
+  function renderGaps(gaps) {
+    const container = document.getElementById('gapsList');
+    if (!gaps.length) {
+      container.innerHTML = '<p class="text-[#555] text-sm">No skill gaps identified.</p>';
+      return;
+    }
+
+    container.innerHTML = gaps.map(g => {
+      const pct = g.gap_percentage.toFixed(0);
+      const current = g.current_level.toFixed(1);
+      const required = g.required_level.toFixed(1);
+      const barWidth = Math.min(100, (g.current_level / g.required_level) * 100);
+      return `
+        <div class="bg-[#0d0d0d] border border-[#1a1a1a] rounded-2xl p-6 fade-up">
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="font-bold text-white capitalize">${g.skill.replace(/_/g, ' ')}</h4>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold badge-${g.priority} uppercase">${g.priority}</span>
+          </div>
+          <!-- Bar -->
+          <div class="mb-3">
+            <div class="flex justify-between text-[10px] text-[#555] mb-1.5">
+              <span>Current: ${current}/10</span>
+              <span>Required: ${required}/10</span>
+            </div>
+            <div class="h-1.5 bg-[#1a1a1a] rounded-full overflow-hidden">
+              <div class="h-full bg-[#FF6B50] rounded-full progress-bar" style="width:${barWidth}%"></div>
+            </div>
+          </div>
+          <p class="text-xs text-[#555] leading-relaxed">${g.reasoning}</p>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderTrace(trace, resumeNote, jdNote) {
+    const container = document.getElementById('traceList');
+    const allLines = [
+      `[EXTRACTION] ${resumeNote}`,
+      `[EXTRACTION] ${jdNote}`,
+      ...trace,
+    ];
+    container.innerHTML = allLines.map((line, i) => {
+      const color = line.includes('[INIT]') ? '#818cf8'
+        : line.includes('[GAP]') ? '#f97316'
+        : line.includes('[SKIP]') ? '#22c55e'
+        : line.includes('[DONE]') ? '#FF6B50'
+        : line.includes('[EXTRACTION]') ? '#2dd4bf'
+        : '#555';
+      return `<div class="trace-line text-[${color}] opacity-90 py-0.5">${i + 1}. ${escHtml(line)}</div>`;
+    }).join('');
+  }
+
+  function renderSkipped(skills) {
+    const container = document.getElementById('skippedList');
+    if (!skills.length) {
+      container.innerHTML = '<p class="text-[#555] text-sm">No skills skipped.</p>';
+      return;
+    }
+    container.innerHTML = skills.map(s =>
+      `<span class="px-3 py-1.5 bg-green-950/40 text-green-400 border border-green-900/40 rounded-full text-xs font-medium capitalize">
+        <iconify-icon icon="lucide:check" class="mr-1"></iconify-icon>${s.replace(/_/g, ' ')}
+      </span>`
+    ).join('');
+  }
+
+  // ── Tab Switching ───────────────────────────────────
+  function switchTab(name, el) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(`tab-${name}`).classList.remove('hidden');
+    el.classList.add('active');
+  }
+
+  // ── Reset ───────────────────────────────────────────
+  function resetAnalysis() {
+    document.getElementById('resumeText').value = '';
+    document.getElementById('jdText').value = '';
+    document.getElementById('hireName').value = '';
+    document.getElementById('targetRole').value = '';
+    document.getElementById('results').classList.add('hidden');
+    document.getElementById('resumeStatus').classList.add('hidden');
+    document.getElementById('jdStatus').classList.add('hidden');
+    resumeReady = false;
+    jdReady = false;
+    updateAnalyzeBtn();
+    document.getElementById('upload').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ── Export ──────────────────────────────────────────
+  function exportResults() {
+    if (!currentResult) return;
+    const blob = new Blob([JSON.stringify(currentResult, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `adaptai-pathway-${Date.now()}.json`;
+    a.click();
+  }
+
+  // ── Utils ───────────────────────────────────────────
+  function escHtml(str) {
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ── Demo mode: if backend unavailable, show demo data ──
+  async function checkBackend() {
+    try {
+      const res = await fetch(API + '/health', { signal: AbortSignal.timeout(3000) });
+      if (!res.ok) showDemoNotice();
+    } catch {
+      showDemoNotice();
+    }
+  }
+
+  function showDemoNotice() {
+    const notice = document.createElement('div');
+    notice.className = 'fixed bottom-6 right-6 z-50 bg-[#111] border border-[#FF6B50]/30 rounded-2xl p-4 max-w-xs shadow-2xl';
+    notice.innerHTML = `
+      <div class="flex items-start gap-3">
+        <iconify-icon icon="lucide:info" class="text-[#FF6B50] text-lg mt-0.5 shrink-0"></iconify-icon>
+        <div>
+          <p class="text-xs font-bold text-white mb-1">Backend not running</p>
+          <p class="text-[10px] text-[#555] leading-relaxed">Start the FastAPI server: <code class="text-[#FF6B50]">cd backend && uvicorn main:app --reload</code></p>
+        </div>
+        <button onclick="this.parentElement.parentElement.remove()" class="text-[#555] hover:text-white ml-1">×</button>
+      </div>
+    `;
+    document.body.appendChild(notice);
+  }
+
+  checkBackend();
+</script>
+</body>
+</html>

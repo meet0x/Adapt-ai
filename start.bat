@@ -1,0 +1,3 @@
+@echo off
+echo Starting AdaptAI project with docker-compose...
+docker-compose up
